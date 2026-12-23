@@ -2,6 +2,7 @@ package com.koala.docs
 
 import android.app.Activity
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -59,6 +60,10 @@ class MainActivity : ComponentActivity() {
         setContent { KoaladocsTheme { App(app) } }
         if (savedInstanceState == null) app.handleIntent(intent)
     }
+
+    override fun onStop() { super.onStop(); app.lock.left() }
+
+    override fun onStart() { super.onStart(); app.lock.back() }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -148,6 +153,17 @@ fun App(app: AppState) {
         },
     )
 
+    // Appli verrouillable : pas d'aperçu des documents dans la liste des applis récentes
+    LaunchedEffect(app.lock.enabled) {
+        if (Build.VERSION.SDK_INT >= 33) activity.setRecentsScreenshotEnabled(!app.lock.enabled)
+    }
+    val auth = rememberAuth(activity) { app.msg(it) }
+    if (app.lock.locked) {
+        // Ni documents ni fenêtres tant que l'appli est verrouillée
+        Box(Modifier.fillMaxSize().background(BgBrush).safeDrawingPadding()) { LockScreen(ctx, app.lock, auth) }
+        return
+    }
+
     Box(Modifier.fillMaxSize().background(BgBrush)) {
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             UpdateBanner(app.upd)
@@ -170,6 +186,7 @@ fun App(app: AppState) {
         }
     }
 
+    if (app.settings) SettingsDialog(app, auth) { app.settings = false }
     if (app.driveDialog) DriveDialog(app, onConnect = { drive(true) }, onSync = { drive(true) }) { app.driveDialog = false }
     app.pwd?.let { PasswordDialog(it) }
     app.classify?.let { id -> InfoDialog(app, id, "Classer le document") { app.classify = null } }

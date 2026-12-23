@@ -144,6 +144,7 @@ fun HomeScreen(app: AppState, act: HomeActions) {
                             MenuItem(G.Backup, "Google Drive") { menu = false; app.driveDialog = true }
                             MenuItem(G.Backup, "Sauvegarder tout") { menu = false; act.backup() }
                             MenuItem(G.Restore, "Restaurer une sauvegarde") { menu = false; act.restore() }
+                            MenuItem(G.Lock, "Réglages") { menu = false; app.settings = true }
                             MenuItem(G.Info, "Version ${BuildConfig.VERSION_NAME}") { menu = false; act.checkUpdate() }
                         }
                     }

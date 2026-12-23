@@ -34,6 +34,8 @@ class CompressResult(val docId: String, val file: File, val before: Long, val pa
 class AppState(val ctx: Context, val scope: CoroutineScope) {
     val lib = Library(ctx)
     val upd = UpdateState()
+    val lock = LockState(ctx)
+    var settings by mutableStateOf(false)
 
     var screen by mutableStateOf<Screen>(Screen.Home)
     var filter by mutableStateOf<Filter>(Filter.All)

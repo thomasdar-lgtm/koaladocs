@@ -51,6 +51,13 @@ class ScreenshotTest {
             v.draw(Canvas(bmp))
             // Les fenêtres de dialogue sont dans leur propre fenêtre : on les dessine par-dessus
             val dir = File("build/shots").apply { mkdirs() }
+            org.robolectric.shadows.ShadowDialog.getLatestDialog()?.window?.decorView?.let { d ->
+                if (d.width > 0) {
+                    val db = Bitmap.createBitmap(d.width, d.height, Bitmap.Config.ARGB_8888)
+                    d.draw(Canvas(db))
+                    File(dir, "$name-fenetre.png").outputStream().use { db.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                }
+            }
             File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
         sc.close()
@@ -74,4 +81,38 @@ class ScreenshotTest {
 
     @Test
     fun lecteur() { val lib = seed(); shoot("5-lecteur") { it.app.screen = Screen.Viewer(lib.state.value.docs.first().id) } }
+
+    private fun secure() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        shadowOf(ctx.getSystemService(android.app.KeyguardManager::class.java)).setIsDeviceSecure(true)
+    }
+
+    @Test
+    fun verrouille() {
+        seed(); secure()
+        LockState(ApplicationProvider.getApplicationContext()).change(true)
+        shoot("6-verrou") { org.junit.Assert.assertTrue(it.app.lock.locked) }
+    }
+
+    @Test
+    fun reglages() {
+        seed(); secure()
+        shoot("7-fond") { it.app.settings = true }
+    }
+
+    @Test
+    fun delaiDeVerrouillage() {
+        val l = LockState(ApplicationProvider.getApplicationContext())
+        l.left(1_000); l.back(500_000)
+        org.junit.Assert.assertFalse(l.locked) // option désactivée
+        l.change(true)
+        org.junit.Assert.assertFalse(l.locked)
+        l.left(1_000); l.back(31_000)
+        org.junit.Assert.assertFalse(l.locked)
+        l.left(1_000); l.back(61_000)
+        org.junit.Assert.assertTrue(l.locked)
+        l.unlock()
+        org.junit.Assert.assertFalse(l.locked)
+        org.junit.Assert.assertTrue(LockState(ApplicationProvider.getApplicationContext()).locked) // nouveau lancement
+    }
 }
