@@ -1,0 +1,22 @@
+<testsuite name="com.koala.docs.DocsTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-23T14:58:43.705Z" hostname="runnervmee2he" time="5.19">
+<testcase name="fusionGardeLOrdre"
+<testcase name="texteExtrait"
+<testcase name="restaurationSansDoublon"
+<testcase name="deplacerLaSelection"
+<testcase name="motDePasse"
+<testcase name="reorganiserTournerRetirer"
+<testcase name="plagesDePages"
+<testcase name="pasUnPdf"
+<testcase name="decoupe"
+<testcase name="bibliothequeRechercheEtPersistance"
+<testsuite name="com.koala.docs.DriveSyncTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-23T14:58:48.902Z" hostname="runnervmee2he" time="0.19">
+<testcase name="synchroCompleteSansDoublon"
+<testsuite name="com.koala.docs.ScreenshotTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-23T14:58:49.121Z" hostname="runnervmee2he" time="22.44">
+<testcase name="verrouille"
+<testcase name="accueil"
+<testcase name="reglages"
+<testcase name="lecteur"
+<testcase name="pages"
+<testcase name="accueilVide"
+<testcase name="delaiDeVerrouillage"
+<testcase name="dossier"
