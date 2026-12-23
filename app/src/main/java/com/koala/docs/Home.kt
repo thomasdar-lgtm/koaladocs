@@ -102,10 +102,13 @@ fun HomeScreen(app: AppState, act: HomeActions) {
         sel.retainAll(st.docs.map { it.id }.toSet())
     }
 
-    val initial = remember { app.lib.query(filter, "", sort) }
-    val hits by produceState(initialValue = initial, st, filter, query, sort) {
-        value = withContext(Dispatchers.Default) { app.lib.query(filter, query, sort) }
+    // Contenu du dossier calculé tout de suite : sinon la liste précédente apparaît un instant à l'ouverture.
+    // Seule la recherche (qui lit le texte des documents) se fait en arrière-plan.
+    val listed = remember(st, filter, sort) { app.lib.query(filter, "", sort) }
+    val found by produceState<List<Library.Hit>?>(null, st, filter, query, sort) {
+        value = if (query.isBlank()) null else withContext(Dispatchers.Default) { app.lib.query(filter, query, sort) }
     }
+    val hits = if (query.isBlank()) listed else found ?: listed
     val selecting = sel.isNotEmpty()
 
     val showFolders = !app.folderOpen && query.isBlank()
