@@ -357,3 +357,47 @@ fun CompressResultDialog(app: AppState, r: CompressResult) {
 
 /** Flèches gauche/droite réutilisées en haut/bas. */
 fun Modifier.rotate90() = this.rotate(90f)
+
+@Composable
+fun DriveDialog(app: AppState, onConnect: () -> Unit, onSync: () -> Unit, onDismiss: () -> Unit) {
+    var confirmOff by remember { mutableStateOf(false) }
+    KDialog("Google Drive", onDismiss, buttons = {
+        if (app.driveOn) {
+            Pill("Déconnecter", danger = true) { confirmOff = true }
+            Pill("Synchroniser", primary = true, glyph = G.Restore) { onDismiss(); onSync() }
+        } else {
+            Pill("Plus tard", onClick = onDismiss)
+            Pill("Connecter", primary = true, glyph = G.Backup) { onDismiss(); onConnect() }
+        }
+    }) {
+        if (app.driveOn) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(10.dp).clip(CircleShape).background(Green))
+                Spacer(Modifier.width(10.dp))
+                Text(app.driveEmail ?: "Connecté", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                if (app.driveLast > 0) "Dernière synchro : ${fmtStamp(app.driveLast)}" else "Pas encore synchronisé",
+                color = Muted, fontSize = 13.sp,
+            )
+            Spacer(Modifier.height(14.dp))
+        }
+        Text("Depuis ton PC", color = Yellow, fontWeight = FontWeight.Black, fontSize = 15.sp)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "Dépose tes PDF dans Google Drive, dossier « Koaladocs ». Il contient un sous-dossier pour chacun de tes dossiers (Maison, Banque…) : " +
+                "range-les dedans et ils arrivent au bon endroit dans l'appli. À la racine de « Koaladocs », ils arrivent dans « Non classés ».",
+            color = Soft, fontSize = 14.sp, lineHeight = 20.sp,
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "La synchro se fait à chaque ouverture de l'appli. Les Google Docs sont convertis en PDF. Rien n'est jamais effacé sur ton Drive.",
+            color = Muted, fontSize = 13.sp, lineHeight = 18.sp,
+        )
+    }
+    if (confirmOff) ConfirmDialog(
+        "Déconnecter Google Drive ?", "Les documents déjà récupérés restent dans l'appli. Les nouveaux ne seront plus récupérés.", "Déconnecter",
+        onDismiss = { confirmOff = false },
+    ) { confirmOff = false; onDismiss(); app.disconnectDrive() }
+}

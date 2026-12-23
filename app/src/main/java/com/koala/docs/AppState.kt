@@ -48,6 +48,15 @@ class AppState(val ctx: Context, val scope: CoroutineScope) {
 
     private val indexer = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
 
+    // ---------- Google Drive ----------
+    private val drivePrefs = ctx.getSharedPreferences("drive", Context.MODE_PRIVATE)
+    var driveOn by mutableStateOf(drivePrefs.getBoolean("on", false))
+    var driveEmail by mutableStateOf(drivePrefs.getString("email", null))
+    var driveLast by mutableStateOf(drivePrefs.getLong("last", 0L))
+    var driveSyncing by mutableStateOf(false)
+    var driveDialog by mutableStateOf(false)
+    private val driveSync = DriveSync(lib, File(ctx.filesDir, "drive.json"), File(ctx.cacheDir, "work"))
+
     init {
         PdfOps.init(ctx)
         Uris.cleanTemp(ctx)
@@ -275,6 +284,46 @@ class AppState(val ctx: Context, val scope: CoroutineScope) {
             if (replace) index(d.id)
             msg(if (replace) "Document remplacé par la version compressée" else "Copie compressée ajoutée")
         }
+    }
+
+    /** Récupère les nouveaux PDF du dossier « Koaladocs » du Drive. `quiet` = en arrière-plan, sans voile d'attente. */
+    fun syncDrive(token: String, quiet: Boolean) {
+        if (driveSyncing) return
+        driveSyncing = true
+        scope.launch {
+            if (!quiet) { busy = "Synchronisation avec Google Drive…"; progress = null }
+            try {
+                val api = RestDrive(token)
+                if (driveEmail == null) driveEmail = withContext(Dispatchers.IO) { api.email() }
+                val rep = withContext(Dispatchers.IO) {
+                    driveSync.run(api) { f, n -> withContext(Dispatchers.Main) { prepare(f, n) } }
+                }
+                lib.state.value.docs.filterNot { lib.hasText(it.id) }.forEach { index(it.id) }
+                driveOn = true; driveLast = System.currentTimeMillis()
+                drivePrefs.edit().putBoolean("on", true).putString("email", driveEmail).putLong("last", driveLast).apply()
+                val parts = listOfNotNull(
+                    if (rep.added > 0) "${rep.added} ajouté${if (rep.added > 1) "s" else ""}" else null,
+                    if (rep.updated > 0) "${rep.updated} mis à jour" else null,
+                    if (rep.failed > 0) "${rep.failed} illisible${if (rep.failed > 1) "s" else ""}" else null,
+                )
+                if (parts.isNotEmpty()) msg("Drive : " + parts.joinToString(", "))
+                else if (!quiet) msg("Drive : rien de nouveau")
+            } catch (e: DriveError) {
+                if (!quiet) msg(if (e.code == 401 || e.code == 403) "Drive : accès refusé, reconnecte Google Drive" else "Drive : erreur ${e.code}")
+            } catch (e: Exception) {
+                if (!quiet) msg("Synchronisation impossible : ${e.message ?: "pas de connexion"}")
+            } finally {
+                driveSyncing = false
+                if (!quiet) busy = null
+            }
+        }
+    }
+
+    /** Arrête la synchro. Les documents déjà récupérés restent ; une reconnexion ne crée pas de doublons. */
+    fun disconnectDrive() {
+        driveOn = false; driveEmail = null; driveLast = 0
+        drivePrefs.edit().clear().apply()
+        msg("Google Drive déconnecté")
     }
 
     fun delete(ids: Collection<String>) {

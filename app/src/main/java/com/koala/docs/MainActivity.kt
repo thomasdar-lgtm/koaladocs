@@ -24,7 +24,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.Scope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.lifecycleScope
@@ -37,6 +43,9 @@ import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private const val DRIVE_READ = "https://www.googleapis.com/auth/drive.readonly"
+private const val DRIVE_FILE = "https://www.googleapis.com/auth/drive.file"
 
 class MainActivity : ComponentActivity() {
     val app by lazy { AppState(applicationContext, lifecycleScope) }
@@ -88,6 +97,30 @@ fun App(app: AppState) {
         }
     }
 
+    // ---------- Google Drive ----------
+    val driveReq = remember {
+        AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(DRIVE_READ), Scope(DRIVE_FILE))).build()
+    }
+    val driveAuth = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
+        val token = runCatching { Identity.getAuthorizationClient(activity).getAuthorizationResultFromIntent(r.data).accessToken }.getOrNull()
+        if (token != null) app.syncDrive(token, quiet = false) else app.msg("Connexion à Google Drive annulée")
+    }
+    /** Demande l'accès au Drive ; la fenêtre Google ne s'ouvre que si l'accès n'a pas encore été donné. */
+    fun drive(interactive: Boolean) {
+        Identity.getAuthorizationClient(activity).authorize(driveReq)
+            .addOnSuccessListener { res ->
+                val pi = res.pendingIntent
+                when {
+                    res.hasResolution() && pi != null -> if (interactive) driveAuth.launch(IntentSenderRequest.Builder(pi.intentSender).build())
+                    res.accessToken != null -> app.syncDrive(res.accessToken!!, quiet = !interactive)
+                }
+            }
+            .addOnFailureListener { if (interactive) app.msg("Connexion Google impossible : ${it.message}") }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (app.driveOn && System.currentTimeMillis() - app.driveLast > 60_000) drive(interactive = false)
+    }
+
     val actions = HomeActions(
         scan = {
             val opts = GmsDocumentScannerOptions.Builder()
@@ -137,6 +170,7 @@ fun App(app: AppState) {
         }
     }
 
+    if (app.driveDialog) DriveDialog(app, onConnect = { drive(true) }, onSync = { drive(true) }) { app.driveDialog = false }
     app.pwd?.let { PasswordDialog(it) }
     app.classify?.let { id -> InfoDialog(app, id, "Classer le document") { app.classify = null } }
     app.compressed?.let { CompressResultDialog(app, it) }
