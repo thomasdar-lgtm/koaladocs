@@ -127,4 +127,16 @@ class ScreenshotTest {
         val d = seed().state.value.docs
         shoot("9-fond") { it.app.dups = DupState(listOf(DupGroup(d[0], listOf(d[1] to Same.File)), DupGroup(d[2], listOf(d[3] to Same.Month)))) }
     }
+
+    @Test
+    fun supprimerFermeLesDoublons() {
+        val d = seed().state.value.docs
+        val sc = ActivityScenario.launch(MainActivity::class.java)
+        sc.onActivity {
+            it.app.dups = DupState(listOf(DupGroup(d[0], listOf(d[1] to Same.File))))
+            it.app.delete(listOf(d[0].id))
+            org.junit.Assert.assertNull(it.app.dups)
+        }
+        sc.close()
+    }
 }

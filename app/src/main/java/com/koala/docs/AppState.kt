@@ -349,6 +349,7 @@ class AppState(val ctx: Context, val scope: CoroutineScope) {
 
     fun delete(ids: Collection<String>) {
         lib.delete(ids)
+        dups = null // liste périmée : sinon on pourrait supprimer aussi la dernière copie
         msg(if (ids.size > 1) "${ids.size} documents supprimés" else "Document supprimé")
     }
 
