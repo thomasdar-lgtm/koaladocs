@@ -328,6 +328,18 @@ class AppState(val ctx: Context, val scope: CoroutineScope) {
         msg("Google Drive déconnecté")
     }
 
+    var renames by mutableStateOf<List<Recognize.Rename>?>(null)
+
+    /** Cherche les bulletins à renommer dans le dossier ouvert (ou partout depuis l'accueil), puis montre la liste. */
+    fun findPayslips() {
+        val folder = currentFolder()
+        val docs = lib.state.value.docs.filter { folder == null || it.folder == folder }
+        work("Recherche des bulletins…") {
+            val l = withContext(Dispatchers.IO) { Recognize.plan(lib, docs) { progress = it } }
+            if (l.isEmpty()) msg("Aucun bulletin de paie à renommer") else renames = l
+        }
+    }
+
     fun delete(ids: Collection<String>) {
         lib.delete(ids)
         msg(if (ids.size > 1) "${ids.size} documents supprimés" else "Document supprimé")

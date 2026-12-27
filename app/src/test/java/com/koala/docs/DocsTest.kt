@@ -196,4 +196,24 @@ class DocsTest {
         assertEquals("BSE 0125 (2)", again.name)
         assertEquals(maison, again.folder)
     }
+
+    @Test
+    fun renommerLesBulletinsExistants() {
+        val lib = Library(ctx, "lib.json")
+        val travail = lib.state.value.folders.first { it.name == "Travail" }.id
+        val a = lib.add(pdf("a", 1), "bulletin-de-paie-du-01022025-au-28022025", travail, 1, listOf("Perso"))
+        val b = lib.add(pdf("b", 1), "bulletin-de-paie-du-01012025-au-31012025", travail, 1)
+        val c = lib.add(pdf("c", 1, text = "Bulletin de paie Periode du 01/01/2026 au 31/01/2026"), "BSE 0126", travail, 1)
+        val d = lib.add(pdf("d", 1, text = "Bulletin de paie Periode du 01/01/2026 au 31/01/2026"), "Salaire", travail, 1)
+        val e = lib.add(pdf("e", 1), "Contrat de travail", travail, 1)
+        val plan = Recognize.plan(lib, lib.state.value.docs)
+        assertEquals(listOf(b.id to "BSE 0125", a.id to "BSE 0225", d.id to "BSE 0126 (2)"), plan.map { it.id to it.to })
+        assertEquals("Salaire", lib.doc(d.id)!!.name) // l'aperçu ne change rien
+        Recognize.apply(lib, plan.filter { it.id != d.id })
+        val r = lib.doc(a.id)!!
+        assertEquals("BSE 0225", r.name)
+        assertEquals(travail, r.folder)
+        assertEquals(listOf("Perso", "Bulletin de paie", "2025"), r.tags)
+        assertEquals(listOf("BSE 0126", "Salaire", "Contrat de travail"), listOf(c, d, e).map { lib.doc(it.id)!!.name })
+    }
 }

@@ -401,3 +401,39 @@ fun DriveDialog(app: AppState, onConnect: () -> Unit, onSync: () -> Unit, onDism
         onDismiss = { confirmOff = false },
     ) { confirmOff = false; onDismiss(); app.disconnectDrive() }
 }
+
+/** Aperçu avant de renommer : rien ne change tant que l'utilisateur n'a pas validé. */
+@Composable
+fun RenameDialog(app: AppState, list: List<Recognize.Rename>, onDismiss: () -> Unit) {
+    val off = remember(list) { mutableStateListOf<String>() }
+    val chosen = list.filter { it.id !in off }
+    KDialog("Renommer les bulletins", onDismiss, buttons = {
+        Pill("Annuler", onClick = onDismiss)
+        Pill("Renommer (${chosen.size})", primary = true, enabled = chosen.isNotEmpty()) {
+            Recognize.apply(app.lib, chosen)
+            app.msg(if (chosen.size > 1) "${chosen.size} bulletins renommés" else "1 bulletin renommé")
+            onDismiss()
+        }
+    }) {
+        Text("Décoche ceux que tu veux laisser tels quels.", color = Muted, fontSize = 13.sp)
+        Spacer(Modifier.height(8.dp))
+        list.forEach { r ->
+            val on = r.id !in off
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { if (on) off.add(r.id) else off.remove(r.id) }.padding(vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier.size(24.dp).clip(RoundedCornerShape(7.dp)).background(if (on) Yellow else Color.Transparent)
+                        .border(2.dp, if (on) Yellow else Muted, RoundedCornerShape(7.dp)),
+                    contentAlignment = Alignment.Center,
+                ) { if (on) Glyph(G.Check, Navy, 16.dp) }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(r.to, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = if (on) Color.White else Muted)
+                    Text(r.from, color = Muted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}

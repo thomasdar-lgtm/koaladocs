@@ -144,6 +144,7 @@ fun HomeScreen(app: AppState, act: HomeActions) {
                         IconBtn(G.More) { menu = true }
                         DropdownMenu(menu, { menu = false }, Modifier.background(Card)) {
                             MenuItem(G.Folder, "Gérer les dossiers") { menu = false; manageFolders = true }
+                            MenuItem(G.Edit, "Renommer les bulletins") { menu = false; app.findPayslips() }
                             MenuItem(G.Backup, "Google Drive") { menu = false; app.driveDialog = true }
                             MenuItem(G.Backup, "Sauvegarder tout") { menu = false; act.backup() }
                             MenuItem(G.Restore, "Restaurer une sauvegarde") { menu = false; act.restore() }

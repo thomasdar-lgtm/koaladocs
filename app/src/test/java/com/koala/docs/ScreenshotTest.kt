@@ -115,4 +115,10 @@ class ScreenshotTest {
         org.junit.Assert.assertFalse(l.locked)
         org.junit.Assert.assertTrue(LockState(ApplicationProvider.getApplicationContext()).locked) // nouveau lancement
     }
+
+    @Test
+    fun renommer() {
+        seed()
+        shoot("8-fond") { it.app.renames = (1..3).map { m -> Recognize.Rename("$m", "bulletin-de-paie-du-010${m}2025-au-280${m}2025", "BSE 0${m}25", 2025) } }
+    }
 }

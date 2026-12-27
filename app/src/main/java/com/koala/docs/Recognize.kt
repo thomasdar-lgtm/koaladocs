@@ -23,16 +23,41 @@ object Recognize {
         return Period(m1.toInt(), y1.toInt())
     }
 
+    private fun base(p: Period) = "BSE %02d%02d".format(p.month, p.year % 100)
+
     /** `folder` = dossier déjà choisi (dossier ouvert ou sous-dossier du Drive) : il est toujours respecté. */
     fun suggest(lib: Library, file: File, name: String, folder: String?): Info {
         val p = payslip(name) ?: runCatching { payslip(PdfOps.extractText(file, 1)) }.getOrNull()
             ?: return Info(name, folder, emptyList())
         val s = lib.state.value
-        val base = "BSE %02d%02d".format(p.month, p.year % 100)
+        val base = base(p)
         var n = base; var i = 2
         while (s.docs.any { norm(it.name) == norm(n) }) n = "$base (${i++})"
         // Même dossier que les bulletins précédents, sinon « Travail »
         val before = s.docs.filter { NAMED.matches(it.name) && lib.folder(it.folder) != null }.maxByOrNull { it.added }?.folder
         return Info(n, folder ?: before ?: s.folders.firstOrNull { norm(it.name) == "travail" }?.id, listOf("Bulletin de paie", "${p.year}"))
+    }
+
+    data class Rename(val id: String, val from: String, val to: String, val year: Int)
+
+    /** Bulletins déjà rangés dont le nom ne suit pas la trame « BSE MMAA ». Ne modifie rien. */
+    fun plan(lib: Library, docs: List<Doc>, onProgress: (Float) -> Unit = {}): List<Rename> {
+        val found = docs.mapIndexedNotNull { i, d ->
+            val p = payslip(d.name) ?: runCatching { payslip(PdfOps.extractText(lib.file(d.id), 1)) }.getOrNull()
+            onProgress((i + 1f) / docs.size)
+            p?.let { d to it }
+        }.filterNot { (d, p) -> Regex(Regex.escape(base(p)) + "( \\(\\d+\\))?").matches(d.name) }
+            .sortedWith(compareBy({ it.second.year }, { it.second.month }, { it.first.added }))
+        val moving = found.map { it.first.id }.toSet()
+        val used = lib.state.value.docs.filterNot { it.id in moving }.map { norm(it.name) }.toMutableSet()
+        return found.map { (d, p) ->
+            var n = base(p); var i = 2
+            while (!used.add(norm(n))) n = "${base(p)} (${i++})"
+            Rename(d.id, d.name, n, p.year)
+        }
+    }
+
+    fun apply(lib: Library, list: List<Rename>) = list.forEach { r ->
+        lib.update(r.id) { d -> d.copy(name = r.to, tags = (d.tags + "Bulletin de paie" + "${r.year}").distinctBy { norm(it) }) }
     }
 }
