@@ -12,8 +12,8 @@ android {
         applicationId = "com.koala.docs"
         minSdk = 26
         targetSdk = 35
-        versionCode = 16
-        versionName = "1.2.1"
+        versionCode = 17
+        versionName = "1.3.0"
     }
 
     signingConfigs {

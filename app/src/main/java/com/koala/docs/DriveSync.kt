@@ -175,7 +175,7 @@ class DriveSync(private val lib: Library, private val stateFile: File, private v
                     lib.replace(rec.docId, file, pages)
                     recs[f.id] = Rec(f.modified, rec.docId); rep.updated++
                 } else {
-                    val d = lib.add(file, name, folder, pages)
+                    val d = Recognize.suggest(lib, file, name, folder).let { lib.add(file, it.name, it.folder, pages, it.tags) }
                     recs[f.id] = Rec(f.modified, d.id); rep.added++; rep.newDocs += d.id
                 }
             } catch (e: DriveError) {

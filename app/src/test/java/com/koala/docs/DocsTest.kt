@@ -163,4 +163,37 @@ class DocsTest {
         assertEquals(listOf(1, 2, 3, 4, 5), moveSelected(l, { it == 1 || it == 2 }, -1))
         assertEquals(listOf(1, 2, 3, 4, 5), moveSelected(l, { it == 5 }, 1))
     }
+
+    @Test
+    fun bulletinDePaieReconnu() {
+        val jan = Recognize.Period(1, 2025)
+        assertEquals(jan, Recognize.payslip("bulletin-de-paie-du-01012025-au-31012025"))
+        assertEquals(jan, Recognize.payslip("bulletin-de-paie-du-01012025-au-31012025 (1)"))
+        assertEquals(jan, Recognize.payslip("Bulletin de paie\nPériode du 01/01/2025 au 31/01/2025"))
+        assertEquals(Recognize.Period(12, 2026), Recognize.payslip("bulletin-de-paie-du-01122026-au-31122026"))
+        assertNull(Recognize.payslip("releve-du-01012025-au-31012025"))
+        assertNull(Recognize.payslip("bulletin-de-paie-du-01012025-au-31122025"))
+        assertNull(Recognize.payslip("bulletin-de-paie"))
+    }
+
+    @Test
+    fun bulletinDePaiePresaisi() {
+        val lib = Library(ctx, "lib.json")
+        val travail = lib.state.value.folders.first { it.name == "Travail" }.id
+        val maison = lib.state.value.folders.first { it.name == "Maison" }.id
+        val nom = "bulletin-de-paie-du-01012025-au-31012025"
+        val f = pdf("p", 1)
+        assertEquals(Recognize.Info("BSE 0125", travail, listOf("Bulletin de paie", "2025")), Recognize.suggest(lib, f, nom, null))
+        assertEquals(maison, Recognize.suggest(lib, f, nom, maison).folder)
+        // Nom quelconque : reconnu par le contenu de la première page
+        val t = pdf("t", 1, text = "Bulletin de paie Periode du 01/02/2026 au 28/02/2026")
+        assertEquals("BSE 0226", Recognize.suggest(lib, t, "document", null).name)
+        // Autre document : rien ne change
+        assertEquals(Recognize.Info("Facture", null, emptyList()), Recognize.suggest(lib, f, "Facture", null))
+        // Déjà présent, et rangé ailleurs par l'utilisateur
+        lib.add(pdf("q", 1), "BSE 0125", maison, 1)
+        val again = Recognize.suggest(lib, f, nom, null)
+        assertEquals("BSE 0125 (2)", again.name)
+        assertEquals(maison, again.folder)
+    }
 }

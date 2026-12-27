@@ -125,7 +125,7 @@ class AppState(val ctx: Context, val scope: CoroutineScope) {
 
     private suspend fun addPrepared(tmp: File, name: String, folder: String?): Doc? {
         val (f, pages) = prepare(tmp, name) ?: return null
-        val d = withContext(Dispatchers.IO) { lib.add(f, name, folder, pages) }
+        val d = withContext(Dispatchers.IO) { Recognize.suggest(lib, f, name, folder).let { lib.add(f, it.name, it.folder, pages, it.tags) } }
         index(d.id)
         return d
     }
@@ -207,7 +207,7 @@ class AppState(val ctx: Context, val scope: CoroutineScope) {
             val copy = Uris.temp(ctx)
             withContext(Dispatchers.IO) { e.file.copyTo(copy, overwrite = true) }
             val pages = withContext(Dispatchers.IO) { PdfOps.pageCount(copy) }
-            val d = withContext(Dispatchers.IO) { lib.add(copy, e.name, null, pages) }
+            val d = withContext(Dispatchers.IO) { Recognize.suggest(lib, copy, e.name, null).let { lib.add(copy, it.name, it.folder, pages, it.tags) } }
             index(d.id)
             screen = Screen.Viewer(d.id)
             classify = d.id
