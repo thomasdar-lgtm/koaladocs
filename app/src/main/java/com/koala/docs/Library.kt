@@ -97,6 +97,9 @@ class Library(private val ctx: Context, private val fileName: String = "library.
         synchronized(texts) { texts[id] = t }
     }
 
+    /** Texte déjà indexé, ou null s'il ne l'est pas encore. */
+    fun indexedText(id: String): String? = if (hasText(id)) text(id) else null
+
     private fun text(id: String): String = synchronized(texts) {
         texts.getOrPut(id) { File(textDir, "$id.txt").takeIf { it.exists() }?.readText() ?: "" }
     }

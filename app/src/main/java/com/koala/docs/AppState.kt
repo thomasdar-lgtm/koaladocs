@@ -340,6 +340,13 @@ class AppState(val ctx: Context, val scope: CoroutineScope) {
         }
     }
 
+    var dups by mutableStateOf<DupState?>(null)
+
+    fun findDuplicates() = work("Recherche des doublons…") {
+        val g = withContext(Dispatchers.IO) { Duplicates.find(lib) { progress = it } }
+        if (g.isEmpty()) msg("Aucun doublon") else dups = DupState(g)
+    }
+
     fun delete(ids: Collection<String>) {
         lib.delete(ids)
         msg(if (ids.size > 1) "${ids.size} documents supprimés" else "Document supprimé")

@@ -216,4 +216,33 @@ class DocsTest {
         assertEquals(listOf("Perso", "Bulletin de paie", "2025"), r.tags)
         assertEquals(listOf("BSE 0126", "Salaire", "Contrat de travail"), listOf(c, d, e).map { lib.doc(it.id)!!.name })
     }
+
+    @Test
+    fun doublons() {
+        val lib = Library(ctx, "lib.json")
+        val travail = lib.state.value.folders.first { it.name == "Travail" }.id
+        val src = pdf("x", 1, text = "Facture")
+        fun copy(n: String) = src.copyTo(File(dir, n), overwrite = true)
+        val copie = lib.add(copy("1.pdf"), "Facture (2)", null, 1)
+        val garde = lib.add(copy("2.pdf"), "Facture", travail, 1)
+        val m1 = lib.add(pdf("m1", 1, 200), "bulletin-de-paie-du-01012025-au-31012025", travail, 1)
+        val m2 = lib.add(pdf("m2", 1, 300), "bulletin-de-paie-du-01012025-au-31012025 (1)", travail, 1)
+        lib.add(pdf("m3", 1, 400), "bulletin-de-paie-du-01022025-au-28022025", travail, 1)
+        // Deux scans sans texte, différents : pas des doublons
+        lib.add(pdf("s1", 1, 500), "Scan A", null, 1); lib.add(pdf("s2", 1, 600), "Scan B", null, 1)
+        val long = "Contrat de travail entre les parties ".repeat(8)
+        val t1 = lib.add(pdf("t1", 1, 700, long), "Contrat", travail, 1)
+        val t2 = lib.add(pdf("t2", 1, 710, long), "Contrat bis", travail, 1)
+
+        val g = Duplicates.find(lib)
+        assertEquals(
+            setOf(Triple(garde.id, copie.id, Same.File), Triple(m1.id, m2.id, Same.Month), Triple(t1.id, t2.id, Same.Text)),
+            g.map { Triple(it.keep.id, it.others.single().first.id, it.others.single().second) }.toSet(),
+        )
+        val st = DupState(g)
+        assertEquals(listOf(copie.id), st.checked.toList()) // seule la copie identique est cochée
+        val f = g.first { it.keep.id == garde.id }
+        assertTrue(!st.toggle(f, garde.id)) // impossible de tout supprimer
+        assertTrue(st.toggle(f, copie.id) && st.toggle(f, garde.id))
+    }
 }

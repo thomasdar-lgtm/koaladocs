@@ -189,6 +189,7 @@ fun App(app: AppState) {
     if (app.settings) SettingsDialog(app, auth) { app.settings = false }
     if (app.driveDialog) DriveDialog(app, onConnect = { drive(true) }, onSync = { drive(true) }) { app.driveDialog = false }
     app.renames?.let { RenameDialog(app, it) { app.renames = null } }
+    if (app.screen == Screen.Home) app.dups?.let { DuplicatesDialog(app, it) { app.dups = null } }
     app.pwd?.let { PasswordDialog(it) }
     app.classify?.let { id -> InfoDialog(app, id, "Classer le document") { app.classify = null } }
     app.compressed?.let { CompressResultDialog(app, it) }
